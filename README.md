@@ -29,7 +29,7 @@
 |------|------|
 | 编程语言 | Python |
 | Agent 编排 | LangGraph（StateGraph） |
-| 大模型 | Anthropic Claude API（默认 Opus 4 / Haiku 4，可按环境变量配置） |
+| 大模型 | Anthropic Claude API（默认 Opus 5.5 / Haiku 5.5，可按环境变量配置） |
 | 向量数据库 | ChromaDB（默认智谱 AI `embedding-3`，兼容 OpenAI `/embeddings`） |
 | 网页搜索 | Tavily Search API |
 | 金融数据 | Yahoo Finance（yfinance） |
@@ -46,28 +46,28 @@
     │
     ▼
 ┌─────────────────────────────────┐
-│  Planner（Claude Opus 4）        │
+│  Planner（Claude Opus 5.5）      │
 │  将宏观问题拆解为 5-7 个子问题    │
 │  生成报告大纲，按数据源类型归类   │
 └──────────────┬──────────────────┘
                │
                ▼
 ┌─────────────────────────────────┐
-│  Researcher（Claude Haiku 4）    │
+│  Researcher（Claude Haiku 5.5）  │
 │  N 个并行 — Send API fan-out    │
 │  按子问题类型动态路由数据源       │
 └──────────────┬──────────────────┘
                │
                ▼
 ┌─────────────────────────────────┐
-│  Writer（Claude Opus 4）         │
+│  Writer（Claude Opus 5.5）       │
 │  合成单个章节，强制行内引用       │
 │  输出 Markdown + <chart> 标签    │
 └──────────────┬──────────────────┘
                │
                ▼
 ┌─────────────────────────────────┐
-│  Reviewer（Claude Opus 4）       │
+│  Reviewer（Claude Opus 5.5）     │
 │  数值交叉校验 + 来源时效性检测    │
 │  PASS → 下一章节                 │
 │  FAIL → 生成改进关键词，重新检索  │
@@ -97,16 +97,16 @@ Reviewer Agent 对每个章节执行严格的质量审查，不通过则自动�
 - **来源时效性检测**：识别"当前""最新""近期"等时效性断言，检查引用来源的发布时间是否匹配
 - **逻辑一致性检查**：验证结论是否从证据中合理推导，是否存在逻辑跳跃
 
-审查不通过时，Reviewer 自动生成改进搜索关键词，触发 Researcher 重新检索，**最多迭代 3 轮**。3 轮后仍未通过，则强制接受并在报告中标注"该部分数据覆盖有限"，确保报告的事实可靠性。
+审查不通过时，Reviewer 自动生成改进搜索关键词，触发 Researcher 重新检索，**最多迭代 3 轮**。3 轮后仍未通过，则强制接受该章节，并在进度面板中记录 `FORCED ACCEPT`，提示该章节需要人工复核。
 
-### 4. 数值事实核查
+### 4. 引用数字一致性检查
 
-独立的事实核查模块（`fact_verifier.py`），通过正则表达式提取文中所有数值声明，逐一检查是否在对应引用的 source snippet 中出现：
+`fact_verifier.py` 用正则表达式提取章节中的数值，逐一检查它们是否出现在所引用来源的片段（标题 / 摘要 / 正文）中：
 
-- 标记**"无出处数据"**：数值声明在全部引用中均无法找到
-- 标记**"引用不匹配"**：数值与引用中的原始数据不一致
+- 标记**"无出处数据"**：数值所在句子没有任何引用
+- 标记**"引用中未找到"**：有引用，但所引用的片段里找不到该数值
 
-核查结果反馈给 Reviewer 作为 PASS/FAIL 判断的重要依据。
+检查为字符串级匹配，不做单位换算或语义比对。存在问题的章节由 Reviewer 直接判为 FAIL，触发重新检索。
 
 ### 5. 流式交互 UI
 
@@ -114,7 +114,7 @@ Reviewer Agent 对每个章节执行严格的质量审查，不通过则自动�
 
 - Planner 拆解的子问题列表及数据源归类
 - Researcher 各子问题检索结果数及引用来源
-- Writer 已完成章节的流式渲染（token 级别实时输出）
+- Writer 已完成章节的实时渲染（按工作流节点逐步更新）
 - Reviewer 审核结论（✅ PASS / 🔄 FAIL）及 critique 详情
 - 右侧面板实时汇总引用来源及链接
 
@@ -124,12 +124,12 @@ Reviewer Agent 对每个章节执行严格的质量审查，不通过则自动�
 
 | Agent | 默认模型 | 原因 |
 |-------|----------|------|
-| Planner | Claude Opus 4（`claude-opus-4-20250514`） | 需要强推理能力拆解复杂问题 |
-| Writer | Claude Opus 4（`claude-opus-4-20250514`） | 长文撰写需高质量逻辑与表达 |
-| Reviewer | Claude Opus 4（`claude-opus-4-20250514`） | 批判性思维需强判断力 |
-| Researcher | Claude Haiku 4（`claude-haiku-4-20250514`） | 信息提取与汇总，成本约 Opus 的 1/10 |
+| Planner | Claude Opus 5.5（`claude-opus-5-5`） | 需要强推理能力拆解复杂问题 |
+| Writer | Claude Opus 5.5（`claude-opus-5-5`） | 长文撰写需高质量逻辑与表达 |
+| Reviewer | Claude Opus 5.5（`claude-opus-5-5`） | 批判性思维需强判断力 |
+| Researcher | Claude Haiku 5.5（`claude-haiku-5-5`） | 信息提取与汇总，成本远低于 Opus |
 
-单次完整研究报告（20 页、5-7 章节）预算约 **$1**，硬性上限 $2.00；可通过环境变量自由切换各角色模型 ID。Planner/Writer/Reviewer 的系统提示词启用 Anthropic prompt caching，缓存命中后成本降低约 90%。
+可通过环境变量自由切换各角色模型 ID。Planner/Writer/Reviewer 的系统提示词启用 Anthropic prompt caching，缓存命中的输入部分按约 1/10 计费。
 
 ## 项目结构
 
@@ -231,12 +231,12 @@ pytest tests/ -v
 | `ZHIPUAI_BASE_URL` | `https://open.bigmodel.cn/api/paas/v4` | 嵌入接口地址（兼容 OpenAI `/embeddings`） |
 | `EMBEDDING_MODEL` | `embedding-3` | 文本嵌入模型名称 |
 | `CHROMA_PERSIST_DIR` | `./chroma_data` | ChromaDB 本地持久化目录 |
-| `MAX_RESEARCH_ITERATIONS` | `3` | 单章节最大重新检索次数 |
-| `MAX_BUDGET_USD` | `2.00` | 单次报告硬性费用上限 |
-| `PLANNER_MODEL` | `claude-opus-4-20250514` | 规划师模型 |
-| `WRITER_MODEL` | `claude-opus-4-20250514` | 撰稿人模型 |
-| `REVIEWER_MODEL` | `claude-opus-4-20250514` | 审核人模型 |
-| `RESEARCHER_MODEL` | `claude-haiku-4-20250514` | 研究员模型 |
+| `MAX_REVIEW_ITERATIONS` | `3` | 单章节最大审核-重新检索轮数 |
+| `MAX_BUDGET_USD` | `2.00` | 预留的费用上限配置（当前版本尚未启用） |
+| `PLANNER_MODEL` | `claude-opus-5-5` | 规划师模型 |
+| `WRITER_MODEL` | `claude-opus-5-5` | 撰稿人模型 |
+| `REVIEWER_MODEL` | `claude-opus-5-5` | 审核人模型 |
+| `RESEARCHER_MODEL` | `claude-haiku-5-5` | 研究员模型 |
 
 ## 开源协议
 

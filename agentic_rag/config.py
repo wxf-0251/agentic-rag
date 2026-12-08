@@ -21,10 +21,10 @@ EMBEDDING_DIMENSIONS = int(_embedding_dimensions) if _embedding_dimensions else 
 MAX_RESEARCH_ITERATIONS = int(os.environ.get("MAX_RESEARCH_ITERATIONS", "3"))
 MAX_BUDGET_USD = float(os.environ.get("MAX_BUDGET_USD", "2.00"))
 
-PLANNER_MODEL = os.environ.get("PLANNER_MODEL", "claude-opus-4-20250514")
-RESEARCHER_MODEL = os.environ.get("RESEARCHER_MODEL", "claude-haiku-4-20250514")
-WRITER_MODEL = os.environ.get("WRITER_MODEL", "claude-opus-4-20250514")
-REVIEWER_MODEL = os.environ.get("REVIEWER_MODEL", "claude-opus-4-20250514")
+PLANNER_MODEL = os.environ.get("PLANNER_MODEL", "claude-opus-5-5")
+RESEARCHER_MODEL = os.environ.get("RESEARCHER_MODEL", "claude-haiku-5-5")
+WRITER_MODEL = os.environ.get("WRITER_MODEL", "claude-opus-5-5")
+REVIEWER_MODEL = os.environ.get("REVIEWER_MODEL", "claude-opus-5-5")
 
 MAX_SUB_QUESTIONS = int(os.environ.get("MAX_SUB_QUESTIONS", "7"))
 MAX_REVIEW_ITERATIONS = int(os.environ.get("MAX_REVIEW_ITERATIONS", "3"))
